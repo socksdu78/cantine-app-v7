@@ -1,0 +1,653 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#E30613">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Menu Cantine">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<title>Menu Cantine</title>
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  :root {
+    --red: #E30613; --red-dark: #A8000D; --red-light: #ff4444;
+    --bg: #faf0f0; --white: #fff; --text: #1a1a1a; --muted: #888;
+    --border: #eee; --radius: 16px;
+  }
+  body { font-family: -apple-system, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  /* NAV */
+  .nav { background: linear-gradient(135deg, var(--red-dark), var(--red), var(--red-light)); padding: 0; position: sticky; top: 0; z-index: 100; box-shadow: 0 2px 12px rgba(227,6,19,.3); }
+  .nav-header { display: flex; align-items: center; justify-content: space-between; padding: 12px 16px 8px; }
+  .nav-logo { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; }
+  .nav-title { flex: 1; margin-left: 12px; }
+  .nav-title h1 { color: #fff; font-size: 17px; font-weight: 700; }
+  .nav-title p { color: rgba(255,255,255,.75); font-size: 12px; }
+  .nav-actions { display: flex; gap: 8px; }
+  .nav-btn { background: rgba(255,255,255,.2); border: none; border-radius: 10px; width: 40px; height: 40px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 20px; color: #fff; transition: background .2s; }
+  .nav-btn:active { background: rgba(255,255,255,.35); }
+  .nav-tabs { display: flex; padding: 0 12px 0; gap: 4px; }
+  .tab { flex: 1; text-align: center; padding: 10px 4px; color: rgba(255,255,255,.65); font-size: 13px; font-weight: 600; cursor: pointer; border-bottom: 3px solid transparent; transition: all .2s; }
+  .tab.active { color: #fff; border-bottom-color: #fff; }
+
+  /* PAGES */
+  .page { display: none; padding: 16px; animation: fadeUp .25s ease; }
+  .page.active { display: block; }
+  @keyframes fadeUp { from { opacity:0; transform: translateY(8px); } to { opacity:1; transform: translateY(0); } }
+
+  /* SEMAINE BADGE */
+  .week-badge { background: var(--white); border-radius: 12px; padding: 12px 16px; margin-bottom: 16px; display: flex; align-items: center; gap: 10px; box-shadow: 0 2px 8px rgba(0,0,0,.06); }
+  .week-badge .dot { width: 10px; height: 10px; border-radius: 50%; background: var(--red); }
+  .week-badge span { font-size: 14px; font-weight: 600; color: var(--text); }
+  .week-badge small { font-size: 12px; color: var(--muted); margin-left: auto; }
+
+  /* DAY CARDS */
+  .day-card { background: var(--white); border-radius: var(--radius); margin-bottom: 12px; overflow: hidden; box-shadow: 0 2px 10px rgba(0,0,0,.06); transition: transform .15s; }
+  .day-card:active { transform: scale(.98); }
+  .day-card.today { box-shadow: 0 4px 20px rgba(227,6,19,.2); border: 2px solid var(--red); }
+  .day-header { padding: 14px 16px; display: flex; align-items: center; gap: 10px; cursor: pointer; }
+  .day-header.today-bg { background: var(--red); }
+  .day-header:not(.today-bg) { background: rgba(227,6,19,.07); }
+  .today-pill { background: rgba(255,255,255,.25); color: #fff; font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 20px; }
+  .day-name { font-size: 16px; font-weight: 700; flex: 1; }
+  .day-header.today-bg .day-name { color: #fff; }
+  .day-header:not(.today-bg) .day-name { color: var(--red); }
+  .day-date { font-size: 12px; }
+  .day-header.today-bg .day-date { color: rgba(255,255,255,.75); }
+  .day-header:not(.today-bg) .day-date { color: var(--muted); }
+  .day-chevron { font-size: 18px; transition: transform .2s; }
+  .day-header.today-bg .day-chevron { color: rgba(255,255,255,.75); }
+  .day-header:not(.today-bg) .day-chevron { color: var(--muted); }
+  .day-preview { padding: 12px 16px; border-top: 1px solid var(--border); }
+  .preview-row { display: flex; align-items: flex-start; gap: 6px; margin-bottom: 5px; font-size: 13px; }
+  .preview-row:last-child { margin-bottom: 0; }
+  .preview-label { color: var(--muted); font-weight: 600; min-width: 60px; }
+  .preview-val { color: var(--text); flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+  /* DETAIL MODAL */
+  .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,.5); z-index: 200; display: none; align-items: flex-end; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--bg); border-radius: 24px 24px 0 0; width: 100%; max-height: 90vh; overflow-y: auto; animation: slideUp .3s ease; }
+  @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+  .modal-handle { width: 36px; height: 4px; background: var(--border); border-radius: 2px; margin: 12px auto 0; }
+  .modal-header { background: linear-gradient(135deg, var(--red), var(--red-light)); padding: 20px 20px 24px; }
+  .modal-header h2 { color: #fff; font-size: 26px; font-weight: 800; }
+  .modal-header p { color: rgba(255,255,255,.75); font-size: 14px; margin-top: 2px; }
+  .modal-body { padding: 16px; }
+  .cat-card { background: var(--white); border-radius: 14px; margin-bottom: 12px; overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+  .cat-header { padding: 12px 16px; display: flex; align-items: center; gap: 10px; }
+  .cat-emoji { font-size: 20px; }
+  .cat-label { font-size: 15px; font-weight: 700; }
+  .cat-body { padding: 12px 16px 14px; }
+  .cat-body p { font-size: 15px; line-height: 1.5; color: var(--text); }
+  .cat-item { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 4px; }
+  .cat-bullet { width: 6px; height: 6px; border-radius: 50%; margin-top: 7px; flex-shrink: 0; }
+  .modal-close { margin: 0 16px 24px; display: block; background: var(--red); color: #fff; border: none; border-radius: 14px; padding: 15px; width: calc(100% - 32px); font-size: 16px; font-weight: 700; cursor: pointer; }
+
+  /* EMPTY STATE */
+  .empty { text-align: center; padding: 60px 24px; }
+  .empty-icon { font-size: 64px; margin-bottom: 20px; }
+  .empty h2 { font-size: 20px; font-weight: 700; margin-bottom: 8px; }
+  .empty p { color: var(--muted); font-size: 14px; line-height: 1.5; margin-bottom: 28px; }
+
+  /* BUTTONS */
+  .btn { display: flex; align-items: center; justify-content: center; gap: 8px; background: var(--red); color: #fff; border: none; border-radius: 14px; padding: 15px 24px; font-size: 16px; font-weight: 700; cursor: pointer; width: 100%; transition: background .2s; }
+  .btn:active { background: var(--red-dark); }
+  .btn-outline { background: transparent; border: 2px solid var(--red); color: var(--red); margin-top: 10px; }
+  .btn-outline:active { background: rgba(227,6,19,.07); }
+
+  /* IMPORT PAGE */
+  .import-zone { background: var(--white); border: 2px dashed var(--border); border-radius: var(--radius); padding: 40px 24px; text-align: center; margin-bottom: 16px; cursor: pointer; transition: border-color .2s; }
+  .import-zone:hover { border-color: var(--red); }
+  .import-zone .icon { font-size: 48px; margin-bottom: 12px; }
+  .import-zone h3 { font-size: 17px; font-weight: 700; margin-bottom: 6px; }
+  .import-zone p { color: var(--muted); font-size: 13px; }
+  .status-box { border-radius: 12px; padding: 14px 16px; display: flex; align-items: flex-start; gap: 10px; margin-bottom: 12px; }
+  .status-box.info { background: #e8f4fd; }
+  .status-box.success { background: #e8f7ed; }
+  .status-box.error { background: #fde8e8; }
+  .status-box .icon { font-size: 18px; flex-shrink: 0; }
+  .status-box p { font-size: 13px; line-height: 1.5; }
+  .status-box.info p { color: #1565c0; }
+  .status-box.success p { color: #2e7d32; }
+  .status-box.error p { color: #c62828; }
+  .loader { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 32px; }
+  .spinner { width: 40px; height: 40px; border: 3px solid var(--border); border-top-color: var(--red); border-radius: 50%; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* QR PAGE */
+  .qr-preview { background: var(--white); border-radius: var(--radius); padding: 20px; text-align: center; margin-bottom: 16px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+  .qr-preview img { max-width: 100%; max-height: 260px; border-radius: 10px; object-fit: contain; }
+  .qr-tip { color: var(--red); font-size: 13px; font-weight: 600; margin-top: 12px; }
+
+  /* QR FULLSCREEN */
+  .qr-fullscreen { position: fixed; inset: 0; background: #fff; z-index: 500; display: none; flex-direction: column; align-items: center; justify-content: center; cursor: pointer; }
+  .qr-fullscreen.open { display: flex; }
+  .qr-fullscreen img { width: 90vw; height: 90vw; max-width: 500px; max-height: 500px; object-fit: contain; }
+  .qr-fullscreen p { color: #ccc; font-size: 13px; margin-top: 20px; }
+
+  /* SETTINGS */
+  .settings-section { margin-bottom: 24px; }
+  .settings-label { font-size: 13px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .5px; margin-bottom: 8px; }
+  .settings-card { background: var(--white); border-radius: var(--radius); overflow: hidden; box-shadow: 0 2px 8px rgba(0,0,0,.05); }
+  .settings-row { padding: 14px 16px; display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); }
+  .settings-row:last-child { border-bottom: none; }
+  .settings-row label { font-size: 14px; font-weight: 600; flex: 1; }
+  .settings-row input[type=text], .settings-row input[type=password] {
+    width: 100%; border: none; outline: none; font-size: 14px; color: var(--text); background: transparent;
+  }
+  .info-box { background: #fff8e1; border-radius: 12px; padding: 14px 16px; font-size: 13px; color: #5d4037; line-height: 1.6; }
+</style>
+</head>
+<body>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="nav-header">
+    <img class="nav-logo" src="icons/icon-192.png" alt="Logo">
+    <div class="nav-title">
+      <h1>Menu Cantine</h1>
+      <p id="nav-week">Lycée Viollet-le-Duc</p>
+    </div>
+    <div class="nav-actions">
+      <button class="nav-btn" onclick="openTab('qr')" title="QR Code">🏷️</button>
+      <button class="nav-btn" onclick="openTab('settings')" title="Paramètres">⚙️</button>
+    </div>
+  </div>
+  <div class="nav-tabs">
+    <div class="tab active" onclick="openTab('menu')" id="tab-menu">🍽️ Menu</div>
+    <div class="tab" onclick="openTab('import')" id="tab-import">📄 Importer</div>
+    <div class="tab" onclick="openTab('qr')" id="tab-qr">🏷️ QR Code</div>
+    <div class="tab" onclick="openTab('settings')" id="tab-settings">⚙️ Réglages</div>
+  </div>
+</nav>
+
+<!-- PAGE MENU -->
+<div class="page active" id="page-menu">
+  <div id="menu-content"></div>
+</div>
+
+<!-- PAGE IMPORT -->
+<div class="page" id="page-import">
+  <div class="import-zone" onclick="document.getElementById('pdf-input').click()">
+    <div class="icon">📄</div>
+    <h3>Importer le menu PDF</h3>
+    <p>Touchez pour sélectionner le fichier PDF de la semaine</p>
+  </div>
+  <input type="file" id="pdf-input" accept=".pdf,application/pdf" style="display:none" onchange="handlePdfUpload(this)">
+  <div id="import-status"></div>
+  <div class="status-box info">
+    <span class="icon">💡</span>
+    <p>L'IA analyse automatiquement le PDF et extrait les plats de chaque jour. Nécessite une clé API Claude (gratuite) dans les réglages.</p>
+  </div>
+</div>
+
+<!-- PAGE QR -->
+<div class="page" id="page-qr">
+  <div id="qr-content">
+    <div class="empty">
+      <div class="empty-icon">🏷️</div>
+      <h2>Mon QR code</h2>
+      <p>Importez votre QR code de cantine une seule fois. Il sera sauvegardé sur votre appareil.</p>
+      <button class="btn" onclick="document.getElementById('qr-input').click()">📷 Importer depuis la galerie</button>
+    </div>
+  </div>
+  <input type="file" id="qr-input" accept="image/*" style="display:none" onchange="handleQrUpload(this)">
+</div>
+
+<!-- PAGE SETTINGS -->
+<div class="page" id="page-settings">
+  <div class="settings-section">
+    <div class="settings-label">🔑 Clé API Claude</div>
+    <div class="settings-card">
+      <div class="settings-row" style="flex-direction:column; align-items:stretch; gap:8px;">
+        <label>Clé API (sk-ant-...)</label>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <input type="password" id="api-key-input" placeholder="sk-ant-api03-..." style="flex:1; border:1px solid var(--border); border-radius:8px; padding:10px 12px; background:var(--bg);">
+          <button onclick="toggleApiKeyVisibility()" style="background:none;border:none;font-size:18px;cursor:pointer;" id="eye-btn">👁️</button>
+        </div>
+        <button class="btn" onclick="saveApiKey()" style="margin-top:4px;">💾 Enregistrer</button>
+      </div>
+    </div>
+  </div>
+  <div class="settings-section">
+    <div class="settings-label">📋 Menu actuel</div>
+    <div class="settings-card">
+      <div class="settings-row">
+        <span style="flex:1; font-size:14px;" id="menu-status-text">Chargement...</span>
+        <button onclick="clearMenu()" style="background:none;border:1px solid #f44336;color:#f44336;border-radius:8px;padding:6px 12px;font-size:13px;cursor:pointer;">Supprimer</button>
+      </div>
+    </div>
+  </div>
+  <div class="info-box">
+    <strong>Comment obtenir une clé API gratuite ?</strong><br><br>
+    1. Va sur <strong>console.anthropic.com</strong><br>
+    2. Crée un compte gratuit<br>
+    3. Dans "API Keys" → "Create Key"<br>
+    4. Copie la clé ici<br><br>
+    Les nouveaux comptes reçoivent des crédits gratuits suffisants pour plusieurs semaines.
+  </div>
+</div>
+
+<!-- MODAL DÉTAIL JOUR -->
+<div class="modal-overlay" id="modal" onclick="closeModal(event)">
+  <div class="modal" id="modal-content">
+    <div class="modal-handle"></div>
+    <div class="modal-header" id="modal-header"></div>
+    <div class="modal-body" id="modal-body"></div>
+    <button class="modal-close" onclick="closeModalDirect()">Fermer</button>
+  </div>
+</div>
+
+<!-- QR FULLSCREEN -->
+<div class="qr-fullscreen" id="qr-fullscreen" onclick="closeQrFullscreen()">
+  <img id="qr-fullscreen-img" src="" alt="QR Code">
+  <p>Toucher pour fermer</p>
+</div>
+
+<script>
+// ===== STATE =====
+let menu = null;
+let qrDataUrl = null;
+let apiKey = '';
+
+const DAYS_FR = ['Lundi','Mardi','Mercredi','Jeudi','Vendredi'];
+const MONTHS_FR = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+
+// ===== INIT =====
+window.addEventListener('load', () => {
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('./sw.js').catch(() => {});
+  loadFromStorage();
+  renderMenu();
+  renderQr();
+  updateSettingsStatus();
+});
+
+// ===== STORAGE =====
+function loadFromStorage() {
+  try {
+    const m = localStorage.getItem('cantine_menu');
+    if (m) menu = JSON.parse(m);
+    qrDataUrl = localStorage.getItem('cantine_qr');
+    apiKey = localStorage.getItem('cantine_api_key') || '';
+    if (apiKey) document.getElementById('api-key-input').value = apiKey;
+  } catch(e) {}
+}
+
+function saveMenu(m) {
+  menu = m;
+  localStorage.setItem('cantine_menu', JSON.stringify(m));
+}
+
+function clearMenu() {
+  if (!confirm('Supprimer le menu actuel ?')) return;
+  menu = null;
+  localStorage.removeItem('cantine_menu');
+  renderMenu();
+  updateSettingsStatus();
+}
+
+function saveApiKey() {
+  apiKey = document.getElementById('api-key-input').value.trim();
+  localStorage.setItem('cantine_api_key', apiKey);
+  showToast('✅ Clé API enregistrée !');
+}
+
+function toggleApiKeyVisibility() {
+  const inp = document.getElementById('api-key-input');
+  const btn = document.getElementById('eye-btn');
+  if (inp.type === 'password') { inp.type = 'text'; btn.textContent = '🙈'; }
+  else { inp.type = 'password'; btn.textContent = '👁️'; }
+}
+
+// ===== TABS =====
+function openTab(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  const tab = document.getElementById('tab-' + name);
+  if (tab) tab.classList.add('active');
+}
+
+// ===== MENU RENDER =====
+function renderMenu() {
+  const el = document.getElementById('menu-content');
+  const navWeek = document.getElementById('nav-week');
+
+  if (!menu || !menu.days || menu.days.length === 0) {
+    el.innerHTML = `
+      <div class="empty">
+        <div class="empty-icon">🍽️</div>
+        <h2>Aucun menu disponible</h2>
+        <p>Importez le PDF du menu de la semaine pour afficher les repas.</p>
+        <button class="btn" onclick="openTab('import')">📄 Importer le menu</button>
+      </div>`;
+    navWeek.textContent = 'Lycée Viollet-le-Duc';
+    return;
+  }
+
+  const today = new Date();
+  today.setHours(0,0,0,0);
+
+  const visibleDays = menu.days.filter(d => {
+    const date = new Date(d.date);
+    date.setHours(0,0,0,0);
+    return date >= today;
+  });
+
+  if (visibleDays.length === 0) {
+    el.innerHTML = `
+      <div class="empty">
+        <div class="empty-icon">✅</div>
+        <h2>Semaine terminée !</h2>
+        <p>Importez le menu de la nouvelle semaine.</p>
+        <button class="btn" onclick="openTab('import')">📄 Nouveau menu</button>
+      </div>`;
+    return;
+  }
+
+  // Week badge
+  const startDate = new Date(menu.weekStart);
+  const endDate = new Date(menu.weekEnd);
+  navWeek.textContent = `Semaine du ${startDate.getDate()} au ${endDate.getDate()} ${MONTHS_FR[endDate.getMonth()]}`;
+
+  const weekBadge = `
+    <div class="week-badge">
+      <div class="dot"></div>
+      <span>Menu de la semaine</span>
+      <small>${visibleDays.length} jour${visibleDays.length > 1 ? 's' : ''} restant${visibleDays.length > 1 ? 's' : ''}</small>
+    </div>`;
+
+  const cards = visibleDays.map((day, i) => {
+    const date = new Date(day.date);
+    const isToday = date.setHours(0,0,0,0) === today.getTime();
+    const dateStr = `${DAYS_FR.find(d => d === day.dayName) || day.dayName} ${new Date(day.date).getDate()} ${MONTHS_FR[new Date(day.date).getMonth()]}`;
+
+    const todayPill = isToday ? `<span class="today-pill">Aujourd'hui</span>` : '';
+    const headerClass = isToday ? 'today-bg' : '';
+    const cardClass = isToday ? 'today' : '';
+
+    const plat = day.platPrincipal.split('\n')[0];
+    const accom = day.accompagnement.split('\n')[0];
+    const dessert = day.dessert.split('\n')[0];
+
+    return `
+      <div class="day-card ${cardClass}" onclick="openDayModal(${menu.days.indexOf(day)})">
+        <div class="day-header ${headerClass}">
+          ${todayPill}
+          <span class="day-name">${day.dayName}</span>
+          <span class="day-date">${new Date(day.date).getDate()} ${MONTHS_FR[new Date(day.date).getMonth()]}</span>
+          <span class="day-chevron">›</span>
+        </div>
+        <div class="day-preview">
+          <div class="preview-row"><span class="preview-label">🍽️ Plat</span><span class="preview-val">${plat}</span></div>
+          <div class="preview-row"><span class="preview-label">🥦 Accom.</span><span class="preview-val">${accom}</span></div>
+          <div class="preview-row"><span class="preview-label">🍮 Dessert</span><span class="preview-val">${dessert}</span></div>
+        </div>
+      </div>`;
+  }).join('');
+
+  el.innerHTML = weekBadge + cards;
+}
+
+// ===== MODAL JOUR =====
+const CATS = [
+  { key: 'entree',        label: 'Entrée',          emoji: '🥗', color: '#4CAF50' },
+  { key: 'platPrincipal', label: 'Plat principal',  emoji: '🍽️', color: '#E30613' },
+  { key: 'accompagnement',label: 'Accompagnement',  emoji: '🥦', color: '#8BC34A' },
+  { key: 'laitage',       label: 'Laitage',          emoji: '🧀', color: '#FF9800' },
+  { key: 'dessert',       label: 'Dessert',          emoji: '🍮', color: '#9C27B0' },
+];
+
+function openDayModal(idx) {
+  const day = menu.days[idx];
+  const date = new Date(day.date);
+  const dateStr = `${day.dayName} ${date.getDate()} ${MONTHS_FR[date.getMonth()]} ${date.getFullYear()}`;
+
+  document.getElementById('modal-header').innerHTML = `
+    <h2>${day.dayName}</h2>
+    <p>${dateStr}</p>`;
+
+  document.getElementById('modal-body').innerHTML = CATS.map(cat => {
+    const val = day[cat.key] || '';
+    const items = val.split('\n').filter(s => s.trim());
+    const body = items.length <= 1
+      ? `<p>${val}</p>`
+      : items.map(item => `
+          <div class="cat-item">
+            <div class="cat-bullet" style="background:${cat.color}"></div>
+            <p style="font-size:15px;line-height:1.5;">${item.trim()}</p>
+          </div>`).join('');
+
+    return `
+      <div class="cat-card">
+        <div class="cat-header" style="background:${cat.color}18;">
+          <span class="cat-emoji">${cat.emoji}</span>
+          <span class="cat-label" style="color:${cat.color};">${cat.label}</span>
+        </div>
+        <div class="cat-body">${body}</div>
+      </div>`;
+  }).join('');
+
+  document.getElementById('modal').classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal(e) {
+  if (e.target === document.getElementById('modal')) closeModalDirect();
+}
+function closeModalDirect() {
+  document.getElementById('modal').classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+// ===== PDF IMPORT =====
+async function handlePdfUpload(input) {
+  const file = input.files[0];
+  if (!file) return;
+
+  const MAX_SIZE_MB = 1;
+  const MAX_SIZE_BYTES = MAX_SIZE_MB * 1024 * 1024;
+  if (file.size > MAX_SIZE_BYTES) {
+    setImportStatus('error', `📄 Fichier trop volumineux (${(file.size / 1024 / 1024).toFixed(1)} Mo). La taille maximale est de ${MAX_SIZE_MB} Mo.`);
+    input.value = '';
+    return;
+  }
+
+  if (!apiKey) {
+    setImportStatus('error', '🔑 Veuillez d\'abord configurer votre clé API Claude dans les Réglages.');
+    return;
+  }
+
+  setImportStatus('loading', 'Lecture du PDF...');
+
+  try {
+    const bytes = await file.arrayBuffer();
+    const uint8 = new Uint8Array(bytes);
+    let binary = '';
+    const chunkSize = 8192;
+    for (let i = 0; i < uint8.length; i += chunkSize) {
+      binary += String.fromCharCode(...uint8.subarray(i, i + chunkSize));
+    }
+    const base64 = btoa(binary);
+
+    setImportStatus('loading', '🤖 Analyse par l\'IA en cours...');
+
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'x-api-key': apiKey,
+        'anthropic-version': '2023-06-01',
+        'anthropic-dangerous-direct-browser-access': 'true'
+      },
+      body: JSON.stringify({
+        model: 'claude-sonnet-4-20250514',
+        max_tokens: 2000,
+        messages: [{
+          role: 'user',
+          content: [
+            { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: base64 } },
+            { type: 'text', text: `Analyse ce menu de cantine scolaire et extrait les données en JSON strict.
+Réponds UNIQUEMENT avec un objet JSON valide, sans markdown, sans backticks.
+
+Format:
+{
+  "semaine_debut": "YYYY-MM-DD",
+  "semaine_fin": "YYYY-MM-DD",
+  "jours": [
+    {
+      "jour": "Lundi",
+      "entree": "...",
+      "plat_principal": "...",
+      "accompagnement": "...",
+      "laitage": "...",
+      "dessert": "..."
+    }
+  ]
+}
+
+Les jours vont du lundi au vendredi. Pour plusieurs options sépare par \\n. Texte uniquement, pas de symboles.` }
+          ]
+        }]
+      })
+    });
+
+    if (!response.ok) {
+      const err = await response.json();
+      throw new Error(err.error?.message || `Erreur API ${response.status}`);
+    }
+
+    const data = await response.json();
+    const text = data.content.map(c => c.text || '').join('');
+    const clean = text.replace(/```json|```/g, '').trim();
+    const parsed = JSON.parse(clean);
+
+    const days = parsed.jours.map((d, i) => {
+      const start = new Date(parsed.semaine_debut);
+      start.setDate(start.getDate() + i);
+      return {
+        dayName: d.jour,
+        date: start.toISOString(),
+        entree: d.entree || '',
+        platPrincipal: d.plat_principal || '',
+        accompagnement: d.accompagnement || '',
+        laitage: d.laitage || '',
+        dessert: d.dessert || '',
+      };
+    });
+
+    const weekMenu = {
+      weekStart: parsed.semaine_debut,
+      weekEnd: parsed.semaine_fin,
+      days
+    };
+
+    saveMenu(weekMenu);
+    renderMenu();
+    updateSettingsStatus();
+    setImportStatus('success', `✅ Menu importé ! ${days.length} jours extraits avec succès.`);
+
+    setTimeout(() => openTab('menu'), 1500);
+
+  } catch(e) {
+    setImportStatus('error', '❌ Erreur : ' + e.message);
+  }
+
+  input.value = '';
+}
+
+function setImportStatus(type, msg) {
+  const el = document.getElementById('import-status');
+  if (type === 'loading') {
+    el.innerHTML = `<div class="loader"><div class="spinner"></div><p style="color:var(--red);font-weight:600;">${msg}</p></div>`;
+  } else {
+    el.innerHTML = `<div class="status-box ${type}"><span class="icon">${type==='success'?'✅':'❌'}</span><p>${msg}</p></div>`;
+  }
+}
+
+// ===== QR CODE =====
+function handleQrUpload(input) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    qrDataUrl = e.target.result;
+    localStorage.setItem('cantine_qr', qrDataUrl);
+    renderQr();
+  };
+  reader.readAsDataURL(file);
+  input.value = '';
+}
+
+function renderQr() {
+  const el = document.getElementById('qr-content');
+  if (!qrDataUrl) {
+    el.innerHTML = `
+      <div class="empty">
+        <div class="empty-icon">🏷️</div>
+        <h2>Mon QR code</h2>
+        <p>Importez votre QR code de cantine une seule fois. Il sera sauvegardé sur votre appareil.</p>
+        <button class="btn" onclick="document.getElementById('qr-input').click()">📷 Importer depuis la galerie</button>
+      </div>`;
+    return;
+  }
+  el.innerHTML = `
+    <div class="qr-preview" onclick="openQrFullscreen()">
+      <img src="${qrDataUrl}" alt="QR Code">
+      <p class="qr-tip">☀️ Toucher pour afficher en plein écran (luminosité max)</p>
+    </div>
+    <button class="btn" onclick="document.getElementById('qr-input').click()">🔄 Changer le QR code</button>
+    <button class="btn btn-outline" onclick="openQrFullscreen()">☀️ Afficher (luminosité max)</button>`;
+}
+
+function openQrFullscreen() {
+  document.getElementById('qr-fullscreen-img').src = qrDataUrl;
+  document.getElementById('qr-fullscreen').classList.add('open');
+  // Luminosité max via l'API Screen
+  try {
+    if (screen.orientation) screen.orientation.lock('portrait').catch(()=>{});
+  } catch(e) {}
+  // Essayer l'API de luminosité (Chrome Android)
+  try {
+    navigator.wakeLock?.request('screen').catch(()=>{});
+  } catch(e) {}
+  // Hack CSS : fond blanc + filtre brightness
+  document.getElementById('qr-fullscreen').style.filter = 'brightness(1)';
+  document.documentElement.style.setProperty('--brightness', '1');
+  // Sur Android, on peut pas forcer la luminosité depuis le web
+  // mais le fond blanc maximise la lisibilité du QR
+}
+
+function closeQrFullscreen() {
+  document.getElementById('qr-fullscreen').classList.remove('open');
+  try { screen.orientation?.unlock(); } catch(e) {}
+}
+
+// ===== SETTINGS =====
+function updateSettingsStatus() {
+  const el = document.getElementById('menu-status-text');
+  if (!el) return;
+  if (menu && menu.days) {
+    const d = new Date(menu.weekStart);
+    el.textContent = `Menu semaine du ${d.getDate()} ${MONTHS_FR[d.getMonth()]} chargé (${menu.days.length} jours)`;
+  } else {
+    el.textContent = 'Aucun menu chargé';
+  }
+}
+
+// ===== TOAST =====
+function showToast(msg) {
+  const t = document.createElement('div');
+  t.style.cssText = 'position:fixed;bottom:24px;left:50%;transform:translateX(-50%);background:#333;color:#fff;padding:12px 20px;border-radius:12px;font-size:14px;z-index:9999;font-weight:600;';
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 2500);
+}
+</script>
+</body>
+</html>
